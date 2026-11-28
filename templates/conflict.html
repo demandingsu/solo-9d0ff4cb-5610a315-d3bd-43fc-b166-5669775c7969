@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>判定冲突 · 冲线判定与名次核算</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>判定冲突，本次判定未登记</h1>
+  <p class="hint">新判定与已有记录矛盾，原榜保持不变。可撤回下列任一条判定后再登记本次判定。</p>
+</header>
+
+<main>
+  <section class="card conflict-card">
+    <h2>被拒绝的新判定</h2>
+    <p class="rejected">{{ new_label }}</p>
+
+    <h2>造成矛盾的已有判定</h2>
+    <p class="conflict-summary">
+      {% if is_tie_new %}
+        {% if conflict.implied_strict %}
+          已有记录显示 <strong>{{ conflict.start }}</strong> 先于 <strong>{{ conflict.end }}</strong>
+          冲线（由下列判定推出），两人先后已定，因此不能再判为并列。
+        {% else %}
+          已有记录显示 <strong>{{ conflict.start }}</strong> 与 <strong>{{ conflict.end }}</strong>
+          已判为并列，同一名次内没有先后，因此不能再判为并列。
+        {% endif %}
+      {% elif conflict.implied_strict %}
+        已有记录显示 <strong>{{ conflict.start }}</strong> 先于 <strong>{{ conflict.end }}</strong>
+        冲线（由下列判定推出），因此不能再判 <strong>{{ winner }}</strong> 先于
+        <strong>{{ loser }}</strong>。
+      {% else %}
+        已有记录显示 <strong>{{ conflict.start }}</strong> 与 <strong>{{ conflict.end }}</strong>
+        已判为并列，同一名次内没有先后，因此不能再判
+        <strong>{{ winner }}</strong> 先于 <strong>{{ loser }}</strong>。
+      {% endif %}
+    </p>
+
+    <ol class="chain">
+      {% for step in conflict.steps %}
+      <li>
+        <span class="step-num">{{ loop.index }}</span>
+        <span class="step-record">#{{ step.record.id }}</span>
+        <span class="step-text">
+          {% if step.is_tie %}
+            {{ step.record.a }} 与 {{ step.record.b }} 判为并列
+            <span class="step-note">（{{ step.source }} 与 {{ step.target }} 同一名次）</span>
+          {% else %}
+            {% set w, l = step.record.winner_loser() %}
+            {{ w }} 先于 {{ l }} 冲线
+            <span class="step-note">（用于推导 {{ step.source }} → {{ step.target }}）</span>
+          {% endif %}
+        </span>
+        <form method="post" action="{{ url_for('delete_record', record_id=step.record.id) }}"
+              onsubmit="return confirm('撤回判定 #{{ step.record.id }}？');">
+          <button type="submit" class="danger">撤回这条</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ol>
+
+    <p><a class="back" href="{{ url_for('index') }}">返回榜单</a></p>
+  </section>
+</main>
+</body>
+</html>

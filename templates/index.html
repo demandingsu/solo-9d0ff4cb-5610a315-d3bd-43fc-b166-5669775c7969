@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>冲线判定与名次核算</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>冲线判定与名次核算</h1>
+  <p class="hint">逐条登记两名选手谁先冲线或并列；名次由全部判定推算，可撤回任意一条。</p>
+</header>
+
+{% if notice %}
+<div class="notice notice-{{ notice.kind }}" role="status">
+  {{ notice.message }}
+</div>
+{% endif %}
+
+<main>
+  <section class="cards">
+    <div class="card">
+      <h2>1. 登记参赛号码</h2>
+      <form method="post" action="{{ url_for('add_athlete') }}">
+        <label>参赛号码
+          <input name="bib" required maxlength="32" autocomplete="off" placeholder="如 1024">
+        </label>
+        <label>姓名（可选）
+          <input name="name" maxlength="64" autocomplete="off" placeholder="如 张三">
+        </label>
+        <button type="submit">登记号码</button>
+      </form>
+      <p class="hint">号码不区分大小写，统一转为大写；重复号码不会重复登记。</p>
+    </div>
+
+    <div class="card">
+      <h2>2. 登记一条判定</h2>
+      <form method="post" action="{{ url_for('add_record') }}">
+        <div class="pair">
+          <label>选手甲
+            <input name="a" required maxlength="32" autocomplete="off" placeholder="号码">
+          </label>
+          <label>选手乙
+            <input name="b" required maxlength="32" autocomplete="off" placeholder="号码">
+          </label>
+        </div>
+        <fieldset>
+          <legend>判定结果</legend>
+          <label class="inline"><input type="radio" name="relation" value="A_FIRST" checked> 甲先冲线</label>
+          <label class="inline"><input type="radio" name="relation" value="B_FIRST"> 乙先冲线</label>
+          <label class="inline"><input type="radio" name="relation" value="TIE"> 判为并列</label>
+        </fieldset>
+        <button type="submit">登记判定</button>
+      </form>
+      <p class="hint">若新判定与已有记录矛盾，网页会列出造成矛盾的判定，本次判定不生效，原榜保持。</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>当前名次（按其余全部判定推算）</h2>
+    {% if standings.groups %}
+    <table class="standings">
+      <thead>
+        <tr>
+          <th>选手</th>
+          <th>最好名次</th>
+          <th>最差名次</th>
+          <th>名次状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for group in standings.groups %}
+          {% for bib in group.members %}
+          <tr {% if loop.first and group.members|length > 1 %}class="tie-start"{% endif %}>
+            <td>
+              <span class="bib">{{ bib }}</span>
+              {% if names.get(bib) %}<span class="name">{{ names[bib] }}</span>{% endif %}
+            </td>
+            <td class="num">{{ group.best }}</td>
+            <td class="num">{{ group.worst }}</td>
+            <td>
+              {% if group.settled %}
+                <span class="tag tag-settled">已定第 {{ group.best }} 名</span>
+                {% if group.members|length > 1 %}<span class="tag tag-tie">并列</span>{% endif %}
+              {% else %}
+                <span class="tag tag-pending">待定</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="hint">并列选手共用同一名次，其后的名次按并列人数顺延（例如 1、1、3）。最好名次与最差名次相同才判定名次。</p>
+    {% else %}
+    <p class="empty">还没有登记参赛号码或判定。</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>已登记的判定（{{ records|length }} 条）</h2>
+    {% if records %}
+    <table class="records">
+      <thead>
+        <tr><th>#</th><th>判定内容</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for record in records %}
+        <tr>
+          <td class="num">{{ record.id }}</td>
+          <td>{{ record_label(record) }}</td>
+          <td>
+            <form method="post" action="{{ url_for('delete_record', record_id=record.id) }}"
+                  onsubmit="return confirm('撤回判定 #{{ record.id }}？撤回后名次将按其余判定重排。');">
+              <button type="submit" class="danger">撤回</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="hint">撤回任意一条后，名次立即按剩余判定重新推算。</p>
+    {% else %}
+    <p class="empty">还没有判定记录。</p>
+    {% endif %}
+  </section>
+</main>
+
+<footer>
+  <p>名次区间由全部判定推算；尚未被判定约束的相对顺序会使名次处于待定状态。</p>
+</footer>
+</body>
+</html>

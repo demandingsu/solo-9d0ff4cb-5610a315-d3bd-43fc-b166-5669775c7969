@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title or "出错了" }} · 冲线判定与名次核算</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>{{ title or "出错了" }}</h1>
+</header>
+<main>
+  <section class="card">
+    <p class="rejected">{{ message }}</p>
+    {% if detail %}<p class="hint">{{ detail }}</p>{% endif %}
+    <p><a class="back" href="{{ url_for('index') }}">返回榜单</a></p>
+  </section>
+</main>
+</body>
+</html>
