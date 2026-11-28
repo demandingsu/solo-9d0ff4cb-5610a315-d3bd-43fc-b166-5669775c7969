@@ -28,6 +28,25 @@ FINISH_DB=./finish.sqlite3 .venv/bin/python app.py   # 或 gunicorn "app:create_
 4. **冲突**：新判定与已有记录矛盾时，本次判定不落库、原榜不变，页面列出造成矛盾的每条判定
    （含推导链），并可就地撤回其中任意一条。
 5. **撤回**：榜单下方的判定列表可逐条撤回；撤回后名次立即按剩余判定重排。
+6. **颁奖台**：榜单页顶部有「前往颁奖台」入口。颁奖台按当前榜单列出名次已定的前三名，
+   每人旁标出本页确认的名次与对应奖牌（第 1 名金牌、第 2 名银牌、第 3 名铜牌）。
+   并列名次内的每位选手各领一枚；名次待定或已定在前三名之外的不发奖。
+
+## 发奖与收回规则
+
+- **只发前三名**：只有名次已定（最好名次 = 最差名次）且为第 1/2/3 名的选手出现在发奖列表。
+- **名次须一致**：页面随表单提交它显示的名次（`rank`）。提交时若榜单名次已变、重新待定或
+  已不在前三名，本次发奖不落库，提示原因，原记录与榜单照旧，由裁判刷新后重新确认。
+- **只记一笔**：同一选手同一时间只能有一枚未归还奖牌。重复点击或同时确认由
+  `BEGIN IMMEDIATE` 串行化并把「同一选手仅一枚未归还奖牌」做成部分唯一索引，
+  并发提交也只落一笔。
+- **奖牌与名次不符 / 名次重新待定**：颁奖台保留原发奖记录，标为「需收回」并提醒收回；
+  收回前该选手不能领第二枚。
+- **收回对应原记录**：收回按发奖记录 id 操作，只给**该条**记录写入 `returned_at`；
+  重复提交只提示已收回，绝不会把之后新发的奖牌标成已收回。
+- **收回后重新判断**：收回后按当时榜单重新计算，提示该选手能否按当前名次重新发奖，仍需再次确认。
+
+裁判照常登记与撤回判定；判定变化后颁奖台会即时标出哪些已发奖牌需收回。
 
 ## 名次怎么算
 
@@ -51,26 +70,36 @@ FINISH_DB=./finish.sqlite3 .venv/bin/python app.py   # 或 gunicorn "app:create_
 ## 测试
 
 ```bash
-python -m pytest            # 42 个用例
+python -m pytest            # 66 个用例
 ```
 
 - `tests/test_ranking.py`：偏序区间、并列顺延、冲突见证链、撤回重算。
 - `tests/test_bruteforce.py`：穷举线性扩展交叉验证区间算法。
 - `tests/test_app.py`：登记、并列、冲突不落库、从冲突页撤回后再登记、参数校验、并发写入串行化。
+- `tests/test_awards.py`：只有已定前三名可发奖、并列各领一枚、确认名次不一致拒发、重复/并发确认只记一笔、
+  名次变化或待定保留原记录并提示收回、收回只作用于原记录、重复收回不误伤后发奖牌、收回后重新判断。
 
 端到端 HTTP 自测（需先启动空库的服务）：
 
 ```bash
 FINISH_DB=/tmp/selftest/finish.sqlite3 gunicorn -b 127.0.0.1:8791 "app:create_app()"
-python tests/selftest_http.py     # 11 项：登记 / 1,1,3 并列 / 撤回重排 / 冲突 409 / 冲突页撤回后再登记
+python tests/selftest_http.py     # 25 项：登记 / 1,1,3 并列 / 撤回重排 / 冲突 409 / 冲突页撤回后再登记 / 颁奖台发奖·拒发·收回
+```
+
+并发与收回专项（多 worker 的真实 HTTP，同样需空库）：
+
+```bash
+FINISH_DB=/tmp/awardrace/finish.sqlite3 gunicorn -b 127.0.0.1:8792 --workers 2 --threads 4 "app:create_app()"
+FINISH_DB=/tmp/awardrace/finish.sqlite3 python tests/award_race_http.py
+# 12 路同时确认只落一笔 / 发奖与改判交错时拒发 / 名次变动保留原记录 / 按 id 收回 / 重复收回不误伤后发奖牌
 ```
 
 ## 目录
 
 ```
-app.py                Flask 路由、SQLite 持久化
+app.py                Flask 路由、SQLite 持久化（含发奖/收回）
 ranking.py            偏序/并列组/名次区间/冲突检测（纯函数，不依赖 Flask）
-templates/            index（榜首与判定列表）、conflict（冲突）、error
+templates/            index（榜单与判定列表）、awards（颁奖台）、conflict（冲突）、error
 static/style.css
 Dockerfile            非 root 运行，entrypoint 先修卷权限再 gosu 降权
 docker-entrypoint.sh
@@ -83,4 +112,5 @@ tests/                pytest 用例 + HTTP 端到端自测
 - 撤回是全量删除对应行，`records` 表用自增 id；撤回后新判定会继续用更大的 id，`#` 编号不连续。
 - 参赛号码可更新姓名，但没有删除参赛号码的入口（避免误删仍带判定的选手）。
 - 一条判定只涉及两人；多人并列需两两登记，传递并列会自动合并成一个并列组。
+- 获奖选手没有归还奖牌的实体流程，只有颁奖台上的「收回」登记；收回后记录留档（`returned_at`），不会删除。
 - 本机没有 Docker 守护进程，`docker compose up` 未能在本环境实机验证；容器侧已做静态核对（见交付说明）。

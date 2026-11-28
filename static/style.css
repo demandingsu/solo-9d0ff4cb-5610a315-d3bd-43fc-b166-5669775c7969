@@ -178,6 +178,29 @@ td.num { text-align: center; width: 84px; }
 .tag-settled { background: var(--ok-soft); color: var(--ok); }
 .tag-pending { background: var(--warn-soft); color: var(--warn); }
 .tag-tie { background: var(--accent-soft); color: var(--accent); }
+.tag-returned { background: #e2e8f0; color: var(--muted); }
+
+.medal {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 700;
+}
+.medal-1 { background: #fef3c7; color: #92400e; }
+.medal-2 { background: #f1f5f9; color: #475569; }
+.medal-3 { background: #fce7d6; color: #9a3412; }
+
+button.award { background: #b45309; }
+button.award:hover { background: #92400e; }
+
+.award-stale { background: #fffbeb; }
+.award-hint { color: var(--muted); font-size: .8rem; margin-top: 3px; line-height: 1.4; }
+.hint-inline { color: var(--muted); font-size: .8rem; margin-left: 6px; }
+.time { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+
+.awards td:last-child { width: 120px; }
+.awards form { display: block; }
 
 .tie-start { border-top: 2px solid var(--accent-soft); }
 

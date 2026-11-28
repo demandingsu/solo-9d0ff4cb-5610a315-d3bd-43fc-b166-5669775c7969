@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>颁奖台 · 冲线判定与名次核算</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>颁奖台</h1>
+  <p class="hint">只给名次已定的前三名发对应名次的奖牌；并列者各领一枚。发奖时以页面确认的名次为准，榜单名次须与之一致。</p>
+  <p><a class="back" href="{{ url_for('index') }}">返回榜单</a></p>
+</header>
+
+{% if notice %}
+<div class="notice notice-{{ notice.kind }}" role="status">
+  {{ notice.message }}
+</div>
+{% endif %}
+
+<main>
+  <section class="card">
+    <h2>可发奖的选手（名次已定，前三名）</h2>
+    {% if candidates %}
+    <table class="awards">
+      <thead>
+        <tr>
+          <th>选手</th>
+          <th class="num">名次</th>
+          <th>奖牌</th>
+          <th>状态</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for candidate in candidates %}
+        <tr>
+          <td>
+            <span class="bib">{{ candidate.bib }}</span>
+            {% if candidate.name %}<span class="name">{{ candidate.name }}</span>{% endif %}
+          </td>
+          <td class="num">第 {{ candidate.rank }} 名</td>
+          <td>
+            <span class="medal medal-{{ candidate.rank }}">{{ candidate.medal }}</span>
+            {% if candidate.tied %}<span class="tag tag-tie">并列，各领一枚</span>{% endif %}
+          </td>
+          <td>
+            {% if candidate.blocked_by %}
+              <span class="tag tag-pending">已发奖牌未归还</span>
+              <span class="hint-inline">#{{ candidate.blocked_by.id }} {{ candidate.blocked_by.medal }}</span>
+            {% else %}
+              <span class="tag tag-settled">可发奖</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if candidate.blocked_by %}
+            <button type="button" class="award" disabled title="该选手已有未归还的奖牌（记录 #{{ candidate.blocked_by.id }}），不能重复发奖">发{{ candidate.medal }}</button>
+            {% else %}
+            <form method="post" action="{{ url_for('add_award') }}"
+                  onsubmit="return confirm('给 {{ candidate.bib }} 发放{{ candidate.medal }}（确认名次：第 {{ candidate.rank }} 名）？');">
+              <input type="hidden" name="bib" value="{{ candidate.bib }}">
+              <input type="hidden" name="rank" value="{{ candidate.rank }}">
+              <button type="submit" class="award">发{{ candidate.medal }}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="hint">“确认名次”取自本页显示的名次；提交时若榜单名次已变或重新待定，发奖不会登记，并会说明原因。</p>
+    {% else %}
+    <p class="empty">当前还没有名次已定的前三名选手，暂不能发奖。</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>已发奖牌（{{ award_rows|length }} 笔）</h2>
+    {% if award_rows %}
+    <table class="awards">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>选手</th>
+          <th>发奖名次</th>
+          <th>奖牌</th>
+          <th>颁奖时间</th>
+          <th>当前状态</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in award_rows %}
+        {% set award = row.award %}
+        <tr class="{% if row.state == 'stale' %}award-stale{% endif %}">
+          <td class="num">{{ award.id }}</td>
+          <td>
+            <span class="bib">{{ award.bib }}</span>
+            {% if row.name %}<span class="name">{{ row.name }}</span>{% endif %}
+          </td>
+          <td class="num">第 {{ award.rank }} 名</td>
+          <td><span class="medal medal-{{ award.rank }}">{{ award.medal }}</span></td>
+          <td class="time">{{ award.awarded_at }}</td>
+          <td>
+            {% if row.state == 'valid' %}
+              <span class="tag tag-settled">有效</span>
+            {% elif row.state == 'stale' %}
+              <span class="tag tag-pending">需收回</span>
+            {% else %}
+              <span class="tag tag-returned">已收回</span>
+            {% endif %}
+            <div class="award-hint">{{ row.hint }}</div>
+            {% if row.state == 'stale' %}
+              <div class="award-hint">原发奖记录保留，请先收回再按当前榜单重新判断是否能发奖。</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if not award.returned %}
+            <form method="post" action="{{ url_for('return_award', award_id=award.id) }}"
+                  onsubmit="return confirm('收回发奖记录 #{{ award.id }}（{{ award.bib }} 的第 {{ award.rank }} 名{{ award.medal }}）？');">
+              <button type="submit" class="danger">收回</button>
+            </form>
+            {% else %}
+              <span class="time">{{ award.returned_at }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="hint">收回只作用于指定的发奖记录；重复提交不会改动后来新发的奖牌。收回后按当时榜单重新判断该选手能否发奖。</p>
+    {% else %}
+    <p class="empty">还没有发奖记录。</p>
+    {% endif %}
+  </section>
+</main>
+
+<footer>
+  <p>奖牌按颁奖时确认的名次登记；名次变化或重新待定时，已发奖牌需收回后方可重新发奖。</p>
+</footer>
+</body>
+</html>
